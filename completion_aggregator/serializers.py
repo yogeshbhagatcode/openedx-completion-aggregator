@@ -391,7 +391,7 @@ def native_identifier(string):
     return string
 
 
-class CourseUserActivitySerializer(serializers.Serializer):
+class CourseProgressUserSerializer(serializers.Serializer):
     username = serializers.CharField()
     start_date = serializers.SerializerMethodField()
     completion_date = serializers.SerializerMethodField()
@@ -451,7 +451,7 @@ class CourseUserActivitySerializer(serializers.Serializer):
         return completed_count
 
 
-class UserProgressAnalyticsSerializer(serializers.Serializer):
+class UserProgressSummarySerializer(serializers.Serializer):
     username = serializers.CharField()
     last_login = serializers.DateTimeField()
     courses_enrolled = serializers.SerializerMethodField()
@@ -477,12 +477,12 @@ class UserProgressAnalyticsSerializer(serializers.Serializer):
 
     def get_user_activity(self, user):
         enrollments = self.context["enrollments"]
-        return UserCourseActivitySerializer(
+        return UserCourseProgressSerializer(
             enrollments, many=True, context={"user": user}
         ).data
 
 
-class UserCourseActivitySerializer(serializers.Serializer):
+class UserCourseProgressSerializer(serializers.Serializer):
     course_id = serializers.SerializerMethodField()
     start_date = serializers.SerializerMethodField()
     completion_date = serializers.SerializerMethodField()

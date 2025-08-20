@@ -583,7 +583,7 @@ class CourseLevelCompletionStatsView(CompletionViewMixin, APIView):
         return JsonResponse({'results': [serializer.data]}, status=200)  # pylint: disable=no-member
 
 
-class CourseProgressAnalyticsView(CompletionViewMixin, APIView):
+class CourseUserProgressView(CompletionViewMixin, APIView):
     """
     Return user-level progress analytics for a course.
     """
@@ -606,7 +606,7 @@ class CourseProgressAnalyticsView(CompletionViewMixin, APIView):
         )
 
         # Pass extra context like course_key to the serializer
-        serializer = serializers.CourseUserActivitySerializer(
+        serializer = serializers.CourseProgressUserSerializer(
             users, many=True, context={"course_key": course_key}
         )
         return Response(
@@ -617,7 +617,7 @@ class CourseProgressAnalyticsView(CompletionViewMixin, APIView):
         )
 
 
-class UserProgressAnalyticsView(CompletionViewMixin, APIView):
+class UserProgressOverviewView(CompletionViewMixin, APIView):
     """
     Return user-level progress analytics for a specific user.
     """
@@ -626,7 +626,7 @@ class UserProgressAnalyticsView(CompletionViewMixin, APIView):
         user = get_object_or_404(User, username=username)
         enrollments = CourseEnrollment.objects.filter(user=user, is_active=True)
 
-        serializer = serializers.UserProgressAnalyticsSerializer(
+        serializer = serializers.UserProgressSummarySerializer(
             instance=user,
             context={"enrollments": enrollments}
         )
