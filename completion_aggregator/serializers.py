@@ -12,6 +12,7 @@ from collections import defaultdict
 import six
 from common.djangoapps.student.models import CourseEnrollment
 from lms.djangoapps.courseware.models import StudentModule
+from lms.djangoapps.grades.models import PersistentCourseGrade
 from rest_framework import serializers
 from xblock.completable import XBlockCompletionMode
 from xblock.core import XBlock
@@ -436,9 +437,49 @@ class CourseUserActivitySerializer(serializers.Serializer):
         ).count()
 
     def get_courses_completed(self, user):
-        return Aggregator.objects.filter(
-            user=user, aggregation_name="course", percent=1.0
+        completed_count = 0
+        enrollments = CourseEnrollment.objects.filter(user=user, is_active=True)
+
+        for enrollment in enrollments:
+            grade = PersistentCourseGrade.objects.filter(
+                user_id=user.id, course_id=enrollment.course_id
+            ).first()
+
+            if grade and grade.passed_timestamp:
+                completed_count += 1
+
+        return completed_count
+
+
+class UserProgressAnalyticsSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    last_login = serializers.DateTimeField()
+    courses_enrolled = serializers.SerializerMethodField()
+    courses_started = serializers.SerializerMethodField()
+    courses_completed = serializers.SerializerMethodField()
+    user_activity = serializers.SerializerMethodField()
+
+    def get_courses_enrolled(self, user):
+        enrollments = self.context["enrollments"]
+        return enrollments.count()
+
+    def get_courses_started(self, user):
+        enrollments = self.context["enrollments"]
+        return enrollments.filter(created__isnull=False).count()
+
+    def get_courses_completed(self, user):
+        enrollments = self.context["enrollments"]
+        return PersistentCourseGrade.objects.filter(
+            user_id=user.id,
+            course_id__in=[e.course_id for e in enrollments],
+            passed_timestamp__isnull=False,
         ).count()
+
+    def get_user_activity(self, user):
+        enrollments = self.context["enrollments"]
+        return UserCourseActivitySerializer(
+            enrollments, many=True, context={"user": user}
+        ).data
 
 
 class UserCourseActivitySerializer(serializers.Serializer):

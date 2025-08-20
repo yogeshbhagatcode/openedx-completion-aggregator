@@ -623,25 +623,11 @@ class UserProgressAnalyticsView(CompletionViewMixin, APIView):
     """
 
     def get(self, request, username):
-        """
-        Handler for GET requests
-        """
         user = get_object_or_404(User, username=username)
         enrollments = CourseEnrollment.objects.filter(user=user, is_active=True)
 
-        serializer = serializers.UserCourseActivitySerializer(
-            enrollments, many=True, context={"user": user}
+        serializer = serializers.UserProgressAnalyticsSerializer(
+            instance=user,
+            context={"enrollments": enrollments}
         )
-
-        return Response(
-            {
-                "username": user.username,
-                "last_login": user.last_login,
-                "courses_enrolled": enrollments.count(),
-                "courses_started": enrollments.filter(created__isnull=False).count(),
-                "courses_completed": Aggregator.objects.filter(
-                    user=user, aggregation_name="course", percent=1.0
-                ).count(),
-                "user_activity": serializer.data,
-            }
-        )
+        return Response(serializer.data)
