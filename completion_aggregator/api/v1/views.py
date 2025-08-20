@@ -18,9 +18,10 @@ from rest_framework.views import APIView
 from django.contrib.auth import get_user_model
 from django.db.models import Avg, Sum
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 
 from ... import compat, serializers
-from ...models import StaleCompletion
+from ...models import Aggregator, StaleCompletion
 from ...utils import WAFFLE_AGGREGATE_STALE_FROM_SCRATCH
 from ..common import CompletionViewMixin, UserEnrollments
 
@@ -588,6 +589,9 @@ class CourseProgressAnalyticsView(CompletionViewMixin, APIView):
     """
 
     def get(self, request, course_key):
+        """
+        Handler for GET requests
+        """
         username = request.GET.get("username")
         course_key = CourseKey.from_string(course_key)
 
@@ -608,6 +612,36 @@ class CourseProgressAnalyticsView(CompletionViewMixin, APIView):
         return Response(
             {
                 "course_id": str(course_key),
+                "user_activity": serializer.data,
+            }
+        )
+
+
+class UserProgressAnalyticsView(CompletionViewMixin, APIView):
+    """
+    Return user-level progress analytics for a specific user.
+    """
+
+    def get(self, request, username):
+        """
+        Handler for GET requests
+        """
+        user = get_object_or_404(User, username=username)
+        enrollments = CourseEnrollment.objects.filter(user=user, is_active=True)
+
+        serializer = serializers.UserCourseActivitySerializer(
+            enrollments, many=True, context={"user": user}
+        )
+
+        return Response(
+            {
+                "username": user.username,
+                "last_login": user.last_login,
+                "courses_enrolled": enrollments.count(),
+                "courses_started": enrollments.filter(created__isnull=False).count(),
+                "courses_completed": Aggregator.objects.filter(
+                    user=user, aggregation_name="course", percent=1.0
+                ).count(),
                 "user_activity": serializer.data,
             }
         )

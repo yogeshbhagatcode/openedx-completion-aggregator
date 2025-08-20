@@ -15,4 +15,5 @@ urlpatterns = [
     re_path(r'^course/(?P<course_key>.+)/$', views.CompletionDetailView.as_view()),
     re_path(r'^stats/(?P<course_key>.+)/$', views.CourseLevelCompletionStatsView.as_view()),
     re_path(r'^course_progress_analytics/(?P<course_key>[^/]+)/$', views.CourseProgressAnalyticsView.as_view()),
+    re_path(r'^user_progress_analytics/(?P<username>[^/]+)/$', views.UserProgressAnalyticsView.as_view()),
 ]

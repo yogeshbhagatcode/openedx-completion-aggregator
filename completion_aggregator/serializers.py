@@ -439,3 +439,39 @@ class CourseUserActivitySerializer(serializers.Serializer):
         return Aggregator.objects.filter(
             user=user, aggregation_name="course", percent=1.0
         ).count()
+
+
+class UserCourseActivitySerializer(serializers.Serializer):
+    course_id = serializers.SerializerMethodField()
+    start_date = serializers.SerializerMethodField()
+    completion_date = serializers.SerializerMethodField()
+    last_access_date = serializers.SerializerMethodField()
+
+    def get_course_id(self, enrollment):
+        return str(enrollment.course_id)
+
+    def get_start_date(self, enrollment):
+        return enrollment.created
+
+    def get_completion_date(self, enrollment):
+        user = self.context.get("user")
+        aggregator = (
+            Aggregator.objects.filter(
+                user=user,
+                course_key=enrollment.course_id,
+                aggregation_name="course",
+                percent=1.0,
+            )
+            .order_by("-modified")
+            .first()
+        )
+        return aggregator.modified if aggregator else None
+
+    def get_last_access_date(self, enrollment):
+        user = self.context.get("user")
+        last_access = (
+            StudentModule.objects.filter(student=user, course_id=enrollment.course_id)
+            .order_by("-modified")
+            .first()
+        )
+        return last_access.modified if last_access else None
