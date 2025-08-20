@@ -8,11 +8,14 @@ import re
 from collections import defaultdict
 
 import waffle  # pylint: disable=invalid-django-waffle-import
+from common.djangoapps.student.models import CourseEnrollment
 from opaque_keys import InvalidKeyError
 from opaque_keys.edx.keys import CourseKey, UsageKey
 from rest_framework.exceptions import NotFound, ParseError
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.contrib.auth import get_user_model
 from django.db.models import Avg, Sum
 from django.http import JsonResponse
 
@@ -20,6 +23,8 @@ from ... import compat, serializers
 from ...models import StaleCompletion
 from ...utils import WAFFLE_AGGREGATE_STALE_FROM_SCRATCH
 from ..common import CompletionViewMixin, UserEnrollments
+
+User = get_user_model()
 
 
 class CompletionListView(CompletionViewMixin, APIView):
@@ -575,3 +580,34 @@ class CourseLevelCompletionStatsView(CompletionViewMixin, APIView):
         )
 
         return JsonResponse({'results': [serializer.data]}, status=200)  # pylint: disable=no-member
+
+
+class CourseProgressAnalyticsView(CompletionViewMixin, APIView):
+    """
+    Return user-level progress analytics for a course.
+    """
+
+    def get(self, request, course_key):
+        username = request.GET.get("username")
+        course_key = CourseKey.from_string(course_key)
+
+        users = (
+            [User.objects.get(username=username)]
+            if username
+            else User.objects.filter(
+                id__in=CourseEnrollment.objects.filter(
+                    course_id=course_key, is_active=True
+                ).values_list("user_id", flat=True)
+            )
+        )
+
+        # Pass extra context like course_key to the serializer
+        serializer = serializers.CourseUserActivitySerializer(
+            users, many=True, context={"course_key": course_key}
+        )
+        return Response(
+            {
+                "course_id": str(course_key),
+                "user_activity": serializer.data,
+            }
+        )

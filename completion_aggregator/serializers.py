@@ -10,6 +10,8 @@ import logging
 from collections import defaultdict
 
 import six
+from common.djangoapps.student.models import CourseEnrollment
+from lms.djangoapps.courseware.models import StudentModule
 from rest_framework import serializers
 from xblock.completable import XBlockCompletionMode
 from xblock.core import XBlock
@@ -18,6 +20,8 @@ from xblock.plugin import PluginMissingError
 from django.core.cache import cache
 from django.db.models import Sum, Value
 from django.db.models.functions import Coalesce
+
+from completion_aggregator.models import Aggregator
 
 from . import compat
 from .core import calculate_updated_aggregators
@@ -384,3 +388,54 @@ def native_identifier(string):
         # Python 3 identifiers can technically be non-ascii, but don't do that.
         string = string.decode('ascii')
     return string
+
+
+class CourseUserActivitySerializer(serializers.Serializer):
+    username = serializers.CharField()
+    start_date = serializers.SerializerMethodField()
+    completion_date = serializers.SerializerMethodField()
+    last_access_date = serializers.SerializerMethodField()
+    last_login = serializers.DateTimeField()
+    courses_enrolled = serializers.SerializerMethodField()
+    courses_started = serializers.SerializerMethodField()
+    courses_completed = serializers.SerializerMethodField()
+
+    def get_start_date(self, user):
+        course_key = self.context.get("course_key")
+        enrollment = CourseEnrollment.objects.filter(
+            user=user, course_id=course_key
+        ).first()
+        return enrollment.created if enrollment else None
+
+    def get_completion_date(self, user):
+        course_key = self.context.get("course_key")
+        aggregator = (
+            Aggregator.objects.filter(
+                user=user, course_key=course_key, aggregation_name="course", percent=1.0
+            )
+            .order_by("-modified")
+            .first()
+        )
+        return aggregator.modified if aggregator else None
+
+    def get_last_access_date(self, user):
+        course_key = self.context.get("course_key")
+        last_access = (
+            StudentModule.objects.filter(student=user, course_id=course_key)
+            .order_by("-modified")
+            .first()
+        )
+        return last_access.modified if last_access else None
+
+    def get_courses_enrolled(self, user):
+        return CourseEnrollment.objects.filter(user=user, is_active=True).count()
+
+    def get_courses_started(self, user):
+        return CourseEnrollment.objects.filter(
+            user=user, is_active=True, created__isnull=False
+        ).count()
+
+    def get_courses_completed(self, user):
+        return Aggregator.objects.filter(
+            user=user, aggregation_name="course", percent=1.0
+        ).count()
